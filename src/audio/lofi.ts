@@ -2,6 +2,7 @@ export const moods = {
   moon: { title: 'Лунное озеро', description: 'Мягкие клавиши и редкий бит', bpm: 68, swing: 0.06 },
   dusk: { title: 'Тёплый закат', description: 'Глубокий бас и свинг', bpm: 78, swing: 0.12 },
   dawn: { title: 'Раннее утро', description: 'Светлая мелодия и лёгкий ритм', bpm: 86, swing: 0.04 },
+  adaptive: { title: 'Ритм дня', description: 'Автоматически по местному времени', bpm: 76, swing: 0.075 },
 };
 
 export type Mood = keyof typeof moods;
@@ -11,6 +12,23 @@ export interface LofiSettings {
   mix: number;
   bpm: number;
   levels: typeof defaultMix;
+}
+
+// The daily arc carries two gentle variations of about 15 and 7 minutes.
+// Their combined contribution never exceeds 0.48 BPM.
+export function dayEnergy(date: Date) {
+  const hour = date.getHours() + date.getMinutes() / 60 + (date.getSeconds() + date.getMilliseconds() / 1000) / 3600;
+  const phase = (hour - 13) * Math.PI / 12;
+  return 0.92 * Math.cos(phase) + 0.05 * Math.cos(97 * phase) + 0.03 * Math.cos(211 * phase);
+}
+
+export function mixTempo(base: number, energy: number) {
+  return Math.max(55, Math.min(100, base + 6 * energy));
+}
+
+// Limit changes per eighth note, including clock jumps after sleep.
+export function approachEnergy(current: number, target: number) {
+  return current + Math.max(-0.035, Math.min(0.035, target - current));
 }
 
 export function mixLabel(mix: number) {
@@ -28,6 +46,11 @@ const chords = {
 };
 const { am9, dm9, em7, f9, g6, c9 } = chords;
 const progressions = {
+  adaptive: [
+    [f9, em7, am9, c9, dm9, g6, c9, c9],
+    [c9, g6, am9, em7, f9, em7, dm9, g6],
+    [dm9, em7, f9, g6, am9, em7, f9, c9],
+  ],
   moon: [[am9, em7, f9, dm9], [dm9, em7, am9, am9], [am9, f9, dm9, em7]],
   dusk: [[dm9, g6, c9, am9], [f9, em7, dm9, g6], [f9, g6, em7, am9]],
   dawn: [[c9, f9, am9, g6], [f9, g6, c9, c9], [c9, em7, f9, g6]],

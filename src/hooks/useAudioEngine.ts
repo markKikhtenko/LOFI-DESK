@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { LofiPlayer } from '../audio/LofiPlayer';
 import { mixLabel, moods } from '../audio/lofi';
 import { readRadioMetadata, restoreMediaScopes } from '../services/tauri';
-import { useAppStore } from '../stores/useAppStore';
+import { playingGenerator, useAppStore } from '../stores/useAppStore';
 import { AUTO_SWITCH_FADE_IN_MS, AUTO_SWITCH_FADE_OUT_MS, smoothFadeProgress } from '../utils/fade';
 import { getRadioRetryDelay } from '../utils/radio';
 import { sliderToAudioVolume } from '../utils/volume';
@@ -59,6 +59,10 @@ export function getAudioAnalyser() {
   return generatorPlayer?.analyser ?? analyser;
 }
 
+export function getAdaptiveBpm() {
+  return generatorPlayer?.adaptiveBpm ?? null;
+}
+
 function describePlaybackError(error: unknown) {
   if (error instanceof DOMException && error.name === 'NotAllowedError') {
     return 'Windows заблокировал запуск аудио. Нажмите воспроизведение ещё раз.';
@@ -75,8 +79,9 @@ export function useAudioEngine() {
   const isPlaying = useAppStore((state) => state.isPlaying);
   const volume = useAppStore((state) => state.volume);
   const muted = useAppStore((state) => state.muted);
-  const generator = useAppStore((state) => state.generator);
-  const generating = current?.kind === 'generator';
+  const generator = useAppStore(playingGenerator);
+  const mood = generator?.mood;
+  const mix = generator?.mix;
   const stations = useAppStore((state) => state.stations);
   const tracks = useAppStore((state) => state.tracks);
   const folders = useAppStore((state) => state.folders);
@@ -182,10 +187,10 @@ export function useAudioEngine() {
   }, [current, isPlaying]);
 
   useEffect(() => {
-    if (!generating) return;
+    if (!mood || mix === undefined) return;
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: moods[generator.mood].title, artist: `LOFI DESK · ${mixLabel(generator.mix)}`,
+        title: moods[mood].title, artist: `LOFI DESK · ${mixLabel(mix)}`,
       });
     }
     return () => {
@@ -193,17 +198,19 @@ export function useAudioEngine() {
       generatorPlayer = null;
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
     };
-  }, [generating, generator.mood, generator.mix]);
+  }, [mood, mix]);
 
   useEffect(() => {
-    if (!generating) return;
+    if (!mood) return;
     let active = true;
     const changePlayback = async () => {
       const state = useAppStore.getState();
+      const settings = playingGenerator(state);
+      if (!settings) return;
       if (isPlaying) {
         state.setPlaybackError(null);
-        generatorPlayer ??= new LofiPlayer(state.generator);
-        generatorPlayer.configure(state.generator, state.muted ? 0 : sliderToAudioVolume(state.volume));
+        generatorPlayer ??= new LofiPlayer(settings);
+        generatorPlayer.configure(settings, state.muted ? 0 : sliderToAudioVolume(state.volume));
       }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       await generatorPlayer?.setPlaying(isPlaying);
@@ -216,10 +223,10 @@ export function useAudioEngine() {
       useAppStore.getState().setPlaying(false);
     });
     return () => { active = false; };
-  }, [generating, generator.mood, generator.mix, isPlaying]);
+  }, [mood, mix, isPlaying]);
 
   useEffect(() => {
-    generatorPlayer?.configure(generator, muted ? 0 : sliderToAudioVolume(volume));
+    if (generator) generatorPlayer?.configure(generator, muted ? 0 : sliderToAudioVolume(volume));
   }, [generator, volume, muted]);
 
   useEffect(() => {

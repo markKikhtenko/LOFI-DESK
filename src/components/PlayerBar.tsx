@@ -16,8 +16,9 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { seekTo } from '../hooks/useAudioEngine';
-import { mixLabel, moods } from '../audio/lofi';
-import { useAppStore } from '../stores/useAppStore';
+import { useMixClock } from '../hooks/useMixClock';
+import { moods } from '../audio/lofi';
+import { playingGenerator, useAppStore } from '../stores/useAppStore';
 import { formatTime } from '../utils/format';
 import { QUIET_VOLUME_THRESHOLD } from '../utils/volume';
 import { BiomeScene } from './BiomeScene';
@@ -27,9 +28,10 @@ export function PlayerBar() {
   const station = state.current?.kind === 'station' ? state.stations.find((item) => item.id === state.current?.id) : undefined;
   const track = state.current?.kind === 'track' ? state.tracks.find((item) => item.id === state.current?.id) : undefined;
   const isRadio = state.current?.kind === 'station';
-  const generator = state.current?.kind === 'generator' ? state.generator : null;
+  const generator = playingGenerator(state);
+  const clock = useMixClock(generator);
   const title = generator ? moods[generator.mood].title : station?.name ?? track?.title ?? 'Ничего не играет';
-  const subtitle = generator ? `${mixLabel(generator.mix)} · ${generator.bpm} BPM`
+  const subtitle = generator ? clock.subtitle
     : station ? state.streamTitle ?? 'Подключитесь к радиостанции' : track ? `${track.artist} · ${track.album}` : 'Выберите станцию или композицию';
   const favorite = station
     ? state.favoriteStationIds.includes(station.id)

@@ -42,8 +42,10 @@ export interface Playlist {
   createdAt: string;
 }
 
+export type GeneratorTab = 'lofi' | 'adaptive';
+
 export type PlayingItem =
-  | { kind: 'generator'; id: 'lofi' }
+  | { kind: 'generator'; id: GeneratorTab }
   | { kind: 'station'; id: string }
   | { kind: 'track'; id: string };
 

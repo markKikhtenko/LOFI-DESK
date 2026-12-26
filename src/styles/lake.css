@@ -1,0 +1,98 @@
+.lake { pointer-events: none; }
+.lake-orb { transform: translate(var(--orb-x, 0px), var(--orb-offset, 0px)); }
+.lake-reflection { transform: translateX(var(--orb-x, 0px)); }
+.mood-adaptive .lake-halo { opacity: calc(1 - var(--night) * .48 - var(--haze) * .26); }
+.mood-adaptive .lake-clouds { opacity: calc(.54 + var(--haze) * .46); }
+.mood-adaptive .lake-reflection { opacity: calc(1 - var(--haze) * .36); }
+.lake-meteor, .lake-ring { opacity: 0; }
+.lake-flock {
+  transform: translate(655px, 71px);
+  opacity: clamp(0, 1.35 - var(--stars) * 2.2, .88);
+}
+.mood-moon .lake-flock, .mood-dawn .lake-meteor { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mood-adaptive .lake stop { transition: stop-color 6s linear; }
+  .mood-adaptive .lake > path, .mood-adaptive .lake-orb circle,
+  .mood-adaptive .lake > g, .mood-adaptive .lake mask circle {
+    transition: opacity 6s linear, transform 6s linear, fill 6s linear;
+  }
+  .mood-adaptive .lake-reflection > g { transition: stroke 6s linear; }
+  .mood-adaptive .lake-firefly { animation: lake-firefly ease-in-out infinite; }
+  .lake-stars { animation: lake-twinkle 5.8s ease-in-out infinite; }
+  .lake-meteor { animation: lake-fall 31s -25s linear infinite; }
+  .lake-cloud { animation: lake-drift 32s -11s ease-in-out infinite alternate; }
+  .lake-cloud-near { animation-duration: 22s; animation-delay: -9s; }
+  .lake-cloud-high { animation-duration: 46s; animation-delay: -18s; }
+  .lake-glints {
+    transform-origin: 727px 178px;
+    animation: lake-shimmer ease-in-out infinite;
+  }
+  .lake-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lake-ripple 9.6s ease-out infinite;
+  }
+  .lake-flock { animation: lake-crossing 28s -6s linear infinite; }
+  .lake-flock > g { animation: lake-glide calc(var(--beat) * 2) var(--offset) ease-in-out infinite alternate; }
+  .lake-wing-left, .lake-wing-right {
+    transform-origin: 0 1px;
+    animation: lake-flap var(--beat) var(--offset) ease-in-out infinite;
+  }
+  .lake-wing-left { --side: -1; }
+  .lake-wing-right { --side: 1; }
+}
+
+@keyframes lake-firefly {
+  0%, 100% { opacity: 0; transform: translate(-8px, 8px); }
+  30% { opacity: .9; transform: translate(2px, -7px); }
+  52% { opacity: .24; transform: translate(12px, -3px); }
+  70% { opacity: .75; transform: translate(8px, -12px); }
+  90% { opacity: 0; transform: translate(0, -16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-adaptive .lake * { transition: none; }
+}
+@keyframes lake-twinkle {
+  0%, 100% { opacity: .3; }
+  32% { opacity: 1; }
+  65% { opacity: .48; }
+  79% { opacity: .84; }
+}
+@keyframes lake-fall {
+  0% { opacity: 0; transform: translate(0, 0); }
+  1% { opacity: .98; }
+  4%, 100% { opacity: 0; transform: translate(-164px, 55px); }
+}
+@keyframes lake-drift {
+  from { transform: translate(-110px, 2px); }
+  to { transform: translate(110px, -2px); }
+}
+@keyframes lake-shimmer {
+  0%, 100% { opacity: .28; transform: translate(-5px, -1px) scaleX(.91); }
+  42% { opacity: 1; transform: translate(4px, 1px) scaleX(1.05); }
+  70% { opacity: .53; transform: translate(1px, 0) scaleX(.98); }
+}
+@keyframes lake-ripple {
+  0% { opacity: 0; transform: scale(.06); }
+  5% { opacity: .65; }
+  39%, 100% { opacity: 0; transform: scale(1.2); }
+}
+
+/* The flock enters and leaves behind the foreground pines. */
+@keyframes lake-crossing {
+  0% { transform: translate(410px, 116px); }
+  19% { transform: translate(611px, 75px); }
+  30% { transform: translate(721px, 86px); }
+  46% { transform: translate(887px, 53px); }
+  62%, 100% { transform: translate(1060px, 78px); }
+}
+@keyframes lake-glide {
+  from { translate: 0 -2px; }
+  to { translate: -5px 3px; }
+}
+@keyframes lake-flap {
+  0%, 48%, 100% { transform: rotate(calc(var(--side) * 12deg)); }
+  9%, 30% { transform: rotate(calc(var(--side) * -19deg)); }
+  19%, 40% { transform: rotate(calc(var(--side) * 42deg)); }
+}

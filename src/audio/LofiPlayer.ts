@@ -1,4 +1,4 @@
-import { createScore, moods, type LofiSettings } from './lofi';
+import { approachEnergy, createScore, dayEnergy, mixTempo, moods, type LofiSettings } from './lofi';
 
 function noiseBuffer(ctx: AudioContext, seconds: number, vinyl = false) {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
@@ -28,10 +28,19 @@ export class LofiPlayer {
   private timer?: number;
   private step = 0;
   private nextTime = 0;
+  private energy: number;
+  private tempo: number;
   private settings: LofiSettings;
+
+  get adaptiveBpm() {
+    return this.settings.mood === 'adaptive' && this.ctx.state === 'running'
+      ? Math.round(this.tempo * 10) / 10 : null;
+  }
 
   constructor(settings: LofiSettings) {
     this.settings = settings;
+    this.energy = settings.mood === 'adaptive' ? dayEnergy(new Date()) : 0;
+    this.tempo = mixTempo(settings.bpm, this.energy);
     this.score = createScore(settings.mood, settings.mix);
     const ctx = this.ctx;
     const compressor = ctx.createDynamicsCompressor();
@@ -43,7 +52,7 @@ export class LofiPlayer {
     this.master.gain.value = 0;
     for (const channel of Object.values(this.channels)) channel.connect(compressor);
 
-    this.delay.delayTime.value = 45 / settings.bpm;
+    this.delay.delayTime.value = 45 / this.tempo;
     const echo = ctx.createGain();
     echo.gain.value = 0.19;
     this.channels.keys.connect(this.delay).connect(echo).connect(compressor);
@@ -59,9 +68,6 @@ export class LofiPlayer {
   }
 
   configure(settings: LofiSettings, volume: number) {
-    if (settings.bpm !== this.settings.bpm) {
-      this.delay.delayTime.setTargetAtTime(45 / settings.bpm, this.ctx.currentTime, 0.1);
-    }
     this.settings = settings;
     this.master.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.012);
     for (const name of Object.keys(this.channels) as (keyof typeof this.channels)[]) {
@@ -85,27 +91,36 @@ export class LofiPlayer {
 
   private schedule() {
     const { mood, bpm } = this.settings;
-    const eighth = 30 / bpm;
     const now = this.ctx.currentTime;
     // Keep audio scheduled across background timer throttling, skip missed wall time after sleep.
     if (this.nextTime < now) this.nextTime = now + 0.02;
     while (this.nextTime < now + 1.25) {
       const step = this.step++;
       const time = this.nextTime;
+      this.energy = approachEnergy(this.energy, mood === 'adaptive' ? dayEnergy(new Date()) : 0);
+      const tempo = mixTempo(bpm, this.energy);
+      if (tempo !== this.tempo) {
+        this.tempo = tempo;
+        this.delay.delayTime.setTargetAtTime(45 / tempo, time, 0.3);
+      }
+      const eighth = 30 / tempo;
+      const warmth = Math.max(0, -this.energy);
+      const sustain = eighth * (1 + warmth * 0.18);
+      const beat = 1 + this.energy * 0.1 - warmth * 0.2;
       const note = this.score(step);
       const downbeat = step % 8 === 0;
       const level = note.velocity * (downbeat ? 1 : 0.72);
       note.keys.forEach((pitch, i) => {
-        this.tone(time + i * 0.012, pitch, (downbeat ? 7 : 2) * eighth, level * 0.092, 'keys', i * 0.23 - 0.35);
+        this.tone(time + i * 0.012, pitch, (downbeat ? 7 : 2) * sustain, level * 0.092, 'keys', i * 0.23 - 0.35);
       });
-      if (note.lead) this.tone(time + 0.028, note.lead, eighth * 3, 0.09 * note.velocity, 'keys', 0.22);
+      if (note.lead) this.tone(time + 0.028, note.lead, sustain * 3, 0.09 * note.velocity * (1 + 0.15 * this.energy), 'keys', 0.22);
       if (note.bass) this.tone(time, note.bass, eighth * (downbeat ? 4 : 2), 0.26 * level, 'bass');
-      if (note.kick) this.tone(time, 36, 0.32, 0.54 * note.velocity, 'drums');
+      if (note.kick) this.tone(time, 36, 0.32, 0.54 * note.velocity * beat, 'drums');
       if (note.snare) {
-        this.tone(time + 0.02, 54, 0.14, 0.13, 'drums');
-        this.percussion(time + 0.02, 1750, 0.18, 0.32 * note.velocity);
+        this.tone(time + 0.02, 54, 0.14, 0.13 * beat, 'drums');
+        this.percussion(time + 0.02, 1750 - 400 * warmth, 0.18, 0.32 * note.velocity * beat);
       }
-      if (note.hat) this.percussion(time, 7300, 0.075, 0.105 * note.hat);
+      if (note.hat) this.percussion(time, 7300 - 1800 * warmth, 0.075, 0.105 * note.hat * beat * (1 - 0.4 * warmth));
       this.nextTime += eighth * (1 + (step % 2 ? -1 : 1) * moods[mood].swing);
     }
   }

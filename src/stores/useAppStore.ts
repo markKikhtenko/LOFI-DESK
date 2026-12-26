@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_STATIONS } from '../data/stations';
 import { defaultMix, moods, type LofiSettings } from '../audio/lofi';
-import type { AutoSwitchMinutes, PageId, Playlist, PlayingItem, RepeatMode, Station, Track } from '../types';
+import type { AutoSwitchMinutes, GeneratorTab, PageId, Playlist, PlayingItem, RepeatMode, Station, Track } from '../types';
 
 interface AppState {
   page: PageId;
@@ -27,6 +27,9 @@ interface AppState {
   glowEnabled: boolean;
   autoSwitchMinutes: AutoSwitchMinutes;
   generator: LofiSettings;
+  adaptiveGenerator: LofiSettings;
+  generatorTab: GeneratorTab;
+  setGeneratorTab: (tab: GeneratorTab) => void;
   configureGenerator: (changes: Partial<LofiSettings>) => void;
   playGenerator: () => void;
   setPage: (page: PageId) => void;
@@ -61,6 +64,12 @@ interface AppState {
 
 const unique = <T,>(items: T[]) => [...new Set(items)];
 
+const generatorKey = (tab: GeneratorTab) => tab === 'adaptive' ? 'adaptiveGenerator' : 'generator';
+
+export function playingGenerator(state: AppState) {
+  return state.current?.kind === 'generator' ? state[generatorKey(state.current.id)] : null;
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
@@ -86,11 +95,17 @@ export const useAppStore = create<AppState>()(
       glowEnabled: false,
       autoSwitchMinutes: 0,
       generator: { mood: 'moon', bpm: moods.moon.bpm, mix: 1 + Math.floor(Math.random() * 9999), levels: defaultMix },
-      configureGenerator: (changes) => set((state) => ({ generator: { ...state.generator, ...changes } })),
-      playGenerator: () => set({
-        current: { kind: 'generator', id: 'lofi' }, isPlaying: true, isBuffering: false,
-        playbackError: null, streamTitle: null, position: 0, duration: 0,
+      adaptiveGenerator: { mood: 'adaptive', bpm: moods.adaptive.bpm, mix: 1 + Math.floor(Math.random() * 9999), levels: defaultMix },
+      generatorTab: 'lofi',
+      setGeneratorTab: (generatorTab) => set({ generatorTab }),
+      configureGenerator: (changes) => set((state) => {
+        const key = generatorKey(state.generatorTab);
+        return { [key]: { ...state[key], ...changes } };
       }),
+      playGenerator: () => set((state) => ({
+        current: { kind: 'generator', id: state.generatorTab }, isPlaying: true, isBuffering: false,
+        playbackError: null, streamTitle: null, position: 0, duration: 0,
+      })),
       setPage: (page) => set({ page }),
       addStation: (station) => set((state) => ({ stations: [...state.stations, station] })),
       updateStation: (station) => set((state) => ({
@@ -165,8 +180,9 @@ export const useAppStore = create<AppState>()(
       skip: (direction) => set((state) => {
         if (!state.current) return state;
         if (state.current.kind === 'generator') {
-          const mix = (state.generator.mix - 1 + direction + 9999) % 9999 + 1;
-          return { generator: { ...state.generator, mix }, isPlaying: true, playbackError: null };
+          const key = generatorKey(state.current.id);
+          const mix = (state[key].mix - 1 + direction + 9999) % 9999 + 1;
+          return { [key]: { ...state[key], mix }, isPlaying: true, playbackError: null };
         }
         if (state.current.kind === 'station') {
           const index = state.stations.findIndex((item) => item.id === state.current?.id);
@@ -202,6 +218,8 @@ export const useAppStore = create<AppState>()(
         glowEnabled: state.glowEnabled,
         autoSwitchMinutes: state.autoSwitchMinutes,
         generator: state.generator,
+        generatorTab: state.generatorTab,
+        adaptiveGenerator: state.adaptiveGenerator,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<AppState>;
