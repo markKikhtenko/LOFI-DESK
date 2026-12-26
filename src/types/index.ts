@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'radio' | 'library' | 'playlists' | 'favorites' | 'settings';
+export type PageId = 'home' | 'radio' | 'generator' | 'library' | 'playlists' | 'favorites' | 'settings';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
@@ -43,6 +43,7 @@ export interface Playlist {
 }
 
 export type PlayingItem =
+  | { kind: 'generator'; id: 'lofi' }
   | { kind: 'station'; id: string }
   | { kind: 'track'; id: string };
 

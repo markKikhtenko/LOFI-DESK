@@ -1,0 +1,74 @@
+.generator-page { padding-block: 30px 18px; }
+.generator-page .page-header { margin-bottom: 22px; }
+.generator-page .page-description { max-width: none; }
+.generator-transport { color: #a395d3; font-size: 10px; }
+.mood-moon {
+  --zenith: #161a42; --sky: #7264b2; --horizon: #f2b5c7; --sun: #fff3e1;
+  --ridge: #675a9b; --hill: #383567; --stars: .77; --accent: #b6a2ff;
+}
+.mood-dusk {
+  --zenith: #3a2455; --sky: #db7382; --horizon: #ffce89; --sun: #fff1bd;
+  --ridge: #ae526c; --hill: #68385e; --stars: .26; --accent: #f6a677;
+}
+.mood-dawn {
+  --zenith: #284868; --sky: #75b3bf; --horizon: #ffdeb4; --sun: #fff7dc;
+  --ridge: #608aa2; --hill: #33506a; --stars: .1; --accent: #82cfcd;
+}
+.mix-cover {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  min-height: clamp(188px, 27vh, 268px); padding: 28px 4%; border-radius: 17px;
+  background: #151626; border: 1px solid var(--border);
+}
+.lake { position: absolute; z-index: -2; inset: 0 0 0 auto; width: 100%; height: 100%; }
+.mix-cover::before {
+  position: absolute; inset: 0; z-index: -1; content: '';
+  background: linear-gradient(90deg, #121423 0%, #131425ed 19%, #1314269c 39%, transparent 65%);
+}
+.mix-caption { display: flex; align-items: center; gap: 9px; color: #d3cbf1; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.mix-caption .audio-spectrum { height: 17px; gap: 2px; margin: 0; }
+.mix-caption .audio-spectrum span { width: 2px; }
+.mix-content h2 { margin: 8px 0 23px; font-size: clamp(29px, 3vw, 40px); font-weight: 600; letter-spacing: -.035em; }
+.mix-actions { display: flex; gap: 10px; }
+.mix-actions .primary-button { min-width: 125px; }
+.mix-actions .secondary-button { background: #19192baa; border-color: #ffffff29; color: #eeeaf6; }
+.mix-controls { display: grid; grid-template-columns: minmax(265px, .87fr) 1.35fr; gap: 16px; margin-top: 18px; }
+.mix-controls section { padding: 21px 24px; border: 1px solid var(--border); border-radius: 15px; background: #13141bdb; }
+.mix-controls h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.mood-options { display: grid; gap: 8px; margin-top: 16px; }
+.mood-options button {
+  display: flex; gap: 14px; align-items: center; min-height: 57px; padding: 8px 14px; text-align: left;
+  border: 1px solid #ffffff0b; border-radius: 10px; color: var(--accent); background: #ffffff04;
+}
+.mood-options button:hover { background: #ffffff09; }
+.mood-options button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.mood-options span { flex: 1; font-size: 13px; font-weight: 600; color: #e5e3ed; }
+.mood-options small { display: block; margin-top: 3px; font-weight: 400; color: #9999aa; font-size: 11px; }
+.mixer-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.mixer-heading button { padding: 4px 0; color: #aba3c8; }
+.mix-slider { display: grid; grid-template-columns: 16px 76px 1fr 54px; gap: 10px; align-items: center; min-height: 38px; color: #c8c8d6; font-size: 12px; }
+.mix-slider svg { color: #9693ac; }
+.mix-slider span:last-child { color: #b3abc9; font-variant-numeric: tabular-nums; text-align: right; }
+.mix-slider:first-of-type { margin-bottom: 7px; padding-bottom: 8px; border-bottom: 1px solid var(--border); min-height: 46px; }
+.mix-slider input[type='range'] { margin: 0; height: 20px; background-size: 100% 4px; background-repeat: no-repeat; background-position: center; cursor: pointer; }
+.mix-slider input[type='range']:focus-visible { outline: 1px solid var(--blue); }
+.mix-slider input[type='range']::-webkit-slider-thumb { width: 12px; height: 12px; opacity: 1; }
+@media (max-width: 1100px) {
+  .mix-controls section { padding-inline: 16px; }
+  .mood-options button { gap: 10px; padding-inline: 10px; }
+}
+@media (max-height: 770px) {
+  .generator-page { padding-block: 20px; }
+  .generator-page .page-header { margin-bottom: 14px; }
+  .generator-page .eyebrow { display: none; }
+  .mix-cover { min-height: clamp(164px, 24vh, 188px); padding-block: 16px; }
+  .mix-content h2 { margin: 4px 0 14px; }
+  .mix-controls { margin-top: 14px; }
+  .mix-controls section { padding-block: 14px; }
+  .mix-slider { min-height: 32px; }
+  .mix-slider:first-of-type { min-height: 37px; }
+  .mood-options { gap: 5px; margin-top: 10px; }
+  .mood-options button { min-height: 50px; padding-block: 6px; }
+}

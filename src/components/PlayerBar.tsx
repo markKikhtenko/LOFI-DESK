@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   Heart,
   ListMusic,
   Pause,
@@ -15,6 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { seekTo } from '../hooks/useAudioEngine';
+import { mixLabel, moods } from '../audio/lofi';
 import { useAppStore } from '../stores/useAppStore';
 import { formatTime } from '../utils/format';
 import { QUIET_VOLUME_THRESHOLD } from '../utils/volume';
@@ -25,8 +27,10 @@ export function PlayerBar() {
   const station = state.current?.kind === 'station' ? state.stations.find((item) => item.id === state.current?.id) : undefined;
   const track = state.current?.kind === 'track' ? state.tracks.find((item) => item.id === state.current?.id) : undefined;
   const isRadio = state.current?.kind === 'station';
-  const title = station?.name ?? track?.title ?? 'Ничего не играет';
-  const subtitle = station ? state.streamTitle ?? 'Подключитесь к радиостанции' : track ? `${track.artist} · ${track.album}` : 'Выберите станцию или композицию';
+  const generator = state.current?.kind === 'generator' ? state.generator : null;
+  const title = generator ? moods[generator.mood].title : station?.name ?? track?.title ?? 'Ничего не играет';
+  const subtitle = generator ? `${mixLabel(generator.mix)} · ${generator.bpm} BPM`
+    : station ? state.streamTitle ?? 'Подключитесь к радиостанции' : track ? `${track.artist} · ${track.album}` : 'Выберите станцию или композицию';
   const favorite = station
     ? state.favoriteStationIds.includes(station.id)
     : track ? state.favoriteTrackIds.includes(track.id) : false;
@@ -39,7 +43,7 @@ export function PlayerBar() {
     <footer className={`player-bar ${state.current ? 'has-media' : ''}`}>
       <div className="now-playing">
         <div className={`now-art ${station?.artwork ? 'has-station-art' : ''} ${station?.visual === 'biomes' ? 'has-biome-art' : ''}`} style={station ? { background: `linear-gradient(145deg, ${station.accent}, #28233a)` } : undefined}>
-          {track?.cover
+          {generator ? <AudioLines size={23} color="#b4a1f6" /> : track?.cover
             ? <img src={track.cover} alt="" />
             : station?.visual === 'biomes'
               ? <BiomeScene variant="mini" active={state.isPlaying && !state.playbackError} />
@@ -50,7 +54,7 @@ export function PlayerBar() {
         <div className="now-copy"><strong>{title}</strong><span title={subtitle}>{subtitle}</span></div>
         <button
           className={`icon-button now-favorite ${favorite ? 'favorite' : ''}`}
-          disabled={!state.current}
+          disabled={!station && !track}
           onClick={() => station ? state.toggleFavoriteStation(station.id) : track && state.toggleFavoriteTrack(track.id)}
           aria-label="Избранное"
         ><Heart size={17} fill={favorite ? 'currentColor' : 'none'} /></button>
@@ -58,17 +62,17 @@ export function PlayerBar() {
 
       <div className="transport">
         <div className="transport-buttons">
-          <button className={`icon-button ${state.shuffle ? 'active' : ''}`} disabled={isRadio || !state.current} onClick={state.toggleShuffle} aria-label="Случайный порядок"><Shuffle size={17} /></button>
+          <button className={`icon-button ${state.shuffle ? 'active' : ''}`} disabled={!track} onClick={state.toggleShuffle} aria-label="Случайный порядок"><Shuffle size={17} /></button>
           <button className="icon-button" disabled={!state.current} onClick={() => state.skip(-1)} aria-label="Предыдущая"><SkipBack size={19} fill="currentColor" /></button>
           <button className="main-play" disabled={!state.current} onClick={() => state.setPlaying(!state.isPlaying)} aria-label={state.isPlaying ? 'Пауза' : 'Воспроизвести'}>
             {state.isBuffering ? <span className="button-loader" /> : state.isPlaying ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
           </button>
           <button className="icon-button" disabled={!state.current} onClick={() => state.skip(1)} aria-label="Следующая"><SkipForward size={19} fill="currentColor" /></button>
-          <button className={`icon-button ${state.repeat !== 'off' ? 'active' : ''}`} disabled={isRadio || !state.current} onClick={state.cycleRepeat} aria-label="Повтор">
+          <button className={`icon-button ${state.repeat !== 'off' ? 'active' : ''}`} disabled={!track} onClick={state.cycleRepeat} aria-label="Повтор">
             {state.repeat === 'one' ? <Repeat1 size={17} /> : <Repeat size={17} />}
           </button>
         </div>
-        <div className={`progress-row ${isRadio ? 'is-live' : ''}`}>
+        {generator ? <span className="generator-transport">Генератор лоуфай</span> : <div className={`progress-row ${isRadio ? 'is-live' : ''}`}>
           <span>{isRadio ? 'LIVE' : formatTime(state.position)}</span>
           <input
             aria-label="Позиция воспроизведения"
@@ -82,7 +86,7 @@ export function PlayerBar() {
             style={{ '--range-progress': `${state.duration ? (state.position / state.duration) * 100 : 0}%` } as React.CSSProperties}
           />
           <span>{isRadio ? 'ON AIR' : formatTime(state.duration)}</span>
-        </div>
+        </div>}
         {state.playbackError && <div className="player-error" title={state.playbackError}>{state.playbackError}</div>}
       </div>
 

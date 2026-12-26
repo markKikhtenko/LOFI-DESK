@@ -1,5 +1,7 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { useEffect, useRef } from 'react';
+import { LofiPlayer } from '../audio/LofiPlayer';
+import { mixLabel, moods } from '../audio/lofi';
 import { readRadioMetadata, restoreMediaScopes } from '../services/tauri';
 import { useAppStore } from '../stores/useAppStore';
 import { AUTO_SWITCH_FADE_IN_MS, AUTO_SWITCH_FADE_OUT_MS, smoothFadeProgress } from '../utils/fade';
@@ -7,6 +9,7 @@ import { getRadioRetryDelay } from '../utils/radio';
 import { sliderToAudioVolume } from '../utils/volume';
 
 const audio = new Audio();
+let generatorPlayer: LofiPlayer | null = null;
 audio.preload = 'metadata';
 let audioContext: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
@@ -53,7 +56,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function getAudioAnalyser() {
-  return analyser;
+  return generatorPlayer?.analyser ?? analyser;
 }
 
 function describePlaybackError(error: unknown) {
@@ -72,6 +75,8 @@ export function useAudioEngine() {
   const isPlaying = useAppStore((state) => state.isPlaying);
   const volume = useAppStore((state) => state.volume);
   const muted = useAppStore((state) => state.muted);
+  const generator = useAppStore((state) => state.generator);
+  const generating = current?.kind === 'generator';
   const stations = useAppStore((state) => state.stations);
   const tracks = useAppStore((state) => state.tracks);
   const folders = useAppStore((state) => state.folders);
@@ -116,7 +121,11 @@ export function useAudioEngine() {
     audio.removeAttribute('src');
     audio.load();
 
-    if (!current) return;
+    if (!current || current.kind === 'generator') {
+      autoSwitchPhaseRef.current = 'idle';
+      cancelFadeRef.current(true);
+      return;
+    }
     const station = current.kind === 'station' ? stations.find((item) => item.id === current.id) : undefined;
     const track = current.kind === 'track' ? tracks.find((item) => item.id === current.id) : undefined;
     if (!station && !track) {
@@ -149,10 +158,11 @@ export function useAudioEngine() {
   }, [current?.kind, current?.id]);
 
   useEffect(() => {
-    if (!current) return;
+    if (!current || current.kind === 'generator') return;
     if (isPlaying) {
       void audio.play().catch((error: unknown) => {
         const state = useAppStore.getState();
+        if (state.current !== current || !state.isPlaying) return;
         if (state.current?.kind === 'station' && !(error instanceof DOMException && error.name === 'NotAllowedError')) {
           requestReconnectRef.current();
           return;
@@ -170,6 +180,47 @@ export function useAudioEngine() {
       audio.pause();
     }
   }, [current, isPlaying]);
+
+  useEffect(() => {
+    if (!generating) return;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: moods[generator.mood].title, artist: `LOFI DESK · ${mixLabel(generator.mix)}`,
+      });
+    }
+    return () => {
+      generatorPlayer?.dispose();
+      generatorPlayer = null;
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+    };
+  }, [generating, generator.mood, generator.mix]);
+
+  useEffect(() => {
+    if (!generating) return;
+    let active = true;
+    const changePlayback = async () => {
+      const state = useAppStore.getState();
+      if (isPlaying) {
+        state.setPlaybackError(null);
+        generatorPlayer ??= new LofiPlayer(state.generator);
+        generatorPlayer.configure(state.generator, state.muted ? 0 : sliderToAudioVolume(state.volume));
+      }
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      await generatorPlayer?.setPlaying(isPlaying);
+    };
+    void changePlayback().catch((error: unknown) => {
+      if (!active) return;
+      generatorPlayer?.dispose();
+      generatorPlayer = null;
+      useAppStore.getState().setPlaybackError(describePlaybackError(error));
+      useAppStore.getState().setPlaying(false);
+    });
+    return () => { active = false; };
+  }, [generating, generator.mood, generator.mix, isPlaying]);
+
+  useEffect(() => {
+    generatorPlayer?.configure(generator, muted ? 0 : sliderToAudioVolume(volume));
+  }, [generator, volume, muted]);
 
   useEffect(() => {
     const applyFadeGain = () => {
@@ -274,6 +325,7 @@ export function useAudioEngine() {
         if (nextSource) audio.src = nextSource;
         audio.load();
         void audio.play().catch((error: unknown) => {
+          if (useAppStore.getState().current !== latest.current) return;
           if (error instanceof DOMException && error.name === 'NotAllowedError') {
             const currentState = useAppStore.getState();
             currentState.setPlaybackError(describePlaybackError(error));
@@ -287,6 +339,7 @@ export function useAudioEngine() {
     requestReconnectRef.current = scheduleReconnect;
 
     const onPlaying = () => {
+      if (useAppStore.getState().current?.kind === 'generator') return;
       connectAudioAnalysis();
       clearRetryTimer();
       clearStalledTimer();
@@ -303,6 +356,7 @@ export function useAudioEngine() {
     };
     const onWaiting = () => {
       const state = useAppStore.getState();
+      if (state.current?.kind === 'generator') return;
       state.setBuffering(true);
       if (state.current?.kind !== 'station' || !state.isPlaying || stalledTimerRef.current !== undefined) return;
       stalledTimerRef.current = window.setTimeout(() => {
@@ -311,11 +365,13 @@ export function useAudioEngine() {
       }, STALLED_STREAM_TIMEOUT_MS);
     };
     const onPause = () => {
+      if (useAppStore.getState().current?.kind === 'generator') return;
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     };
     const onTime = () => useAppStore.getState().setProgress(audio.currentTime || 0, Number.isFinite(audio.duration) ? audio.duration : 0);
     const onEnded = () => {
       const state = useAppStore.getState();
+      if (state.current?.kind === 'generator') return;
       if (state.current?.kind === 'track' && state.repeat === 'one') {
         audio.currentTime = 0;
         void audio.play();
@@ -325,6 +381,7 @@ export function useAudioEngine() {
     };
     const onError = () => {
       const state = useAppStore.getState();
+      if (state.current?.kind === 'generator') return;
       if (state.current?.kind === 'station' && state.isPlaying) scheduleReconnect();
       else {
         state.setPlaybackError('Источник недоступен или формат не поддерживается.');

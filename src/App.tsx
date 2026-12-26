@@ -4,6 +4,7 @@ import { BiomeScene } from './components/BiomeScene';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import { useUpdater } from './hooks/useUpdater';
 import { FavoritesPage } from './pages/FavoritesPage';
+import { GeneratorPage } from './pages/GeneratorPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PlaylistsPage } from './pages/PlaylistsPage';
@@ -26,6 +27,7 @@ export default function App() {
   const pages = {
     home: <HomePage />,
     radio: <RadioPage />,
+    generator: <GeneratorPage />,
     library: <LibraryPage />,
     playlists: <PlaylistsPage />,
     favorites: <FavoritesPage />,

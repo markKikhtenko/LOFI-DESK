@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   Disc3,
   Heart,
   Home,
@@ -14,6 +15,7 @@ import type { PageId } from '../types';
 const navigation: Array<{ id: PageId; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Главная', icon: Home },
   { id: 'radio', label: 'Радио', icon: Radio },
+  { id: 'generator', label: 'Генератор лоуфай', icon: AudioLines },
   { id: 'library', label: 'Медиатека', icon: Library },
   { id: 'playlists', label: 'Плейлисты', icon: ListMusic },
   { id: 'favorites', label: 'Избранное', icon: Heart },

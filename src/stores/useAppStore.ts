@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_STATIONS } from '../data/stations';
+import { defaultMix, moods, type LofiSettings } from '../audio/lofi';
 import type { AutoSwitchMinutes, PageId, Playlist, PlayingItem, RepeatMode, Station, Track } from '../types';
 
 interface AppState {
@@ -25,6 +26,9 @@ interface AppState {
   duration: number;
   glowEnabled: boolean;
   autoSwitchMinutes: AutoSwitchMinutes;
+  generator: LofiSettings;
+  configureGenerator: (changes: Partial<LofiSettings>) => void;
+  playGenerator: () => void;
   setPage: (page: PageId) => void;
   addStation: (station: Station) => void;
   updateStation: (station: Station) => void;
@@ -81,6 +85,12 @@ export const useAppStore = create<AppState>()(
       duration: 0,
       glowEnabled: false,
       autoSwitchMinutes: 0,
+      generator: { mood: 'moon', bpm: moods.moon.bpm, mix: 1 + Math.floor(Math.random() * 9999), levels: defaultMix },
+      configureGenerator: (changes) => set((state) => ({ generator: { ...state.generator, ...changes } })),
+      playGenerator: () => set({
+        current: { kind: 'generator', id: 'lofi' }, isPlaying: true, isBuffering: false,
+        playbackError: null, streamTitle: null, position: 0, duration: 0,
+      }),
       setPage: (page) => set({ page }),
       addStation: (station) => set((state) => ({ stations: [...state.stations, station] })),
       updateStation: (station) => set((state) => ({
@@ -154,6 +164,10 @@ export const useAppStore = create<AppState>()(
       setAutoSwitchMinutes: (value) => set({ autoSwitchMinutes: value }),
       skip: (direction) => set((state) => {
         if (!state.current) return state;
+        if (state.current.kind === 'generator') {
+          const mix = (state.generator.mix - 1 + direction + 9999) % 9999 + 1;
+          return { generator: { ...state.generator, mix }, isPlaying: true, playbackError: null };
+        }
         if (state.current.kind === 'station') {
           const index = state.stations.findIndex((item) => item.id === state.current?.id);
           const next = state.stations[(index + direction + state.stations.length) % state.stations.length];
@@ -187,6 +201,7 @@ export const useAppStore = create<AppState>()(
         repeat: state.repeat,
         glowEnabled: state.glowEnabled,
         autoSwitchMinutes: state.autoSwitchMinutes,
+        generator: state.generator,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<AppState>;

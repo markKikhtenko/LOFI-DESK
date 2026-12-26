@@ -1,5 +1,6 @@
 import { ArrowRight, Flame, Headphones, Landmark, Library, MountainSnow, Pause, Play, Radio } from 'lucide-react';
 import { AudioSpectrum } from '../components/AudioSpectrum';
+import { mixLabel, moods } from '../audio/lofi';
 import { BiomeScene } from '../components/BiomeScene';
 import { StationCard } from '../components/StationCard';
 import { TrackTable } from '../components/TrackTable';
@@ -12,17 +13,18 @@ export function HomePage() {
   const { current, stations, tracks } = state;
   const station = current?.kind === 'station' ? stations.find((item) => item.id === current.id) : undefined;
   const track = current?.kind === 'track' ? tracks.find((item) => item.id === current.id) : undefined;
-  const hasMedia = Boolean(station || track);
+  const generator = current?.kind === 'generator' ? state.generator : null;
+  const hasMedia = Boolean(station || track || generator);
   const isAudible = hasMedia && state.isPlaying && !state.isBuffering && !state.playbackError;
-  const canVisualize = Boolean(track || station?.isBuiltIn);
+  const canVisualize = Boolean(track || station?.isBuiltIn || generator);
   const hasBiomeVisual = station?.visual === 'biomes' && state.isPlaying;
   const hasNordicVisual = station?.visual?.startsWith('nordic-') ?? false;
   const heroArtwork = hasNordicVisual ? station?.artwork : nordicMountainsArtwork;
   const NordicIcon = station?.visual === 'nordic-hearth'
     ? Flame
     : station?.visual === 'nordic-ruins' ? Landmark : MountainSnow;
-  const nowTitle = station?.name ?? track?.title ?? 'Ничего не играет';
-  const nowSubtitle = station
+  const nowTitle = generator ? moods[generator.mood].title : station?.name ?? track?.title ?? 'Ничего не играет';
+  const nowSubtitle = generator ? `${mixLabel(generator.mix)} · ${generator.bpm} BPM` : station
     ? state.streamTitle ?? 'Прямой радиоэфир'
     : track ? `${track.artist} · ${track.album}` : 'Выберите волну или трек';
   const hour = new Date().getHours();
